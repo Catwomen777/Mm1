@@ -1,4 +1,4 @@
-from .extensions import ma
+from app.app import ma
 from .models import Service_tickets
 
 

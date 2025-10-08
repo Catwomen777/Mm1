@@ -1,7 +1,7 @@
 from flask import request, jsonify
 from sqlalchemy import select
 from marshmallow import ValidationError
-from .app.models import mechanics, db
+from app.models import Mechanics, db
 from app.blueprints.mechanics import mechanic_bp
 from app.extensions import limiter
 from app.extensions import cache

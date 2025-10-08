@@ -64,17 +64,28 @@ def create_customer():
 @cache.cached(timeout=20)
 @token_required
 def get_customers():
-    def get_customer():
         query = select(customer)
-        members = db.session.execute(query).scalars().all()
+        customer = db.session.execute(query).scalars().all()
 
-    return members_schema.jsonify(members)
+    return customers_schema.jsonify(customers), 200
 
 @customer_bp.route('/customers/<int:customer_id>', methods=['GET'])
 @cache.cached(timeout=30)
 @token_required
 def get_customer(customer_id):
     customer = db.session.get(Member, member_id)
+    
+    try:
+        customer_id = request.args.get['customer_id']
+        query = select(Customer).where(Customer.customer_id == customer_id)
+        customer_data = db.paginate(query).scalars().first()
+        
+    except:
+        query = select(Customer).where(Customer.customer_id == customer_id)
+        customer_data = db.session.execute(query).scalars().first()
+        return customer_schema.jsonify(customer_data), 200
+        
+        
 
     if member:
         return member_schema.jsonify(member), 200
@@ -110,6 +121,22 @@ def delete_customer(customer_id):
     db.session.delete(customer)
     db.session.commit()
     return jsonify({"message": "Customer deleted successfully."}), 200
+
+
+@customer_bp.route('/search-customers', methods=['GET'])
+def search_customers():
+    name = request.args.get('name')
+    email = request.args.get('email')
+
+    query = select(customers)
+    if name:
+        query = query.where(customers.name.ilike(f'%{name}%'))
+    if email:
+        query = query.where(customers.email.ilike(f'%{email}%'))
+
+    results = db.session.execute(query).scalars().all()
+    return customers_schema.jsonify(results), 200
+
 
 with app.app_context():
     db.create_all()

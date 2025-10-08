@@ -3,7 +3,7 @@ from flask import request, jsonify
 from sqlalchemy import select
 from marshmallow import ValidationError
 from app.models import Service_tickets, db
-from import service_tickets_bp
+from app.blueprints.servicetickets import service_tickets_bp
 from Limiter import limiter
 from Cache import cache
 from .schemas import service_ticket_schema, tickets_schema
@@ -28,17 +28,18 @@ def login():
     
     if customer and customer.password == password:
         token = encode_token(customer.customer_id)
-        return jsonify({"token": token}), 200
-    
-    response = {
+        response = {
         
         "status" : "success",
         "message" : "Login successful",
         "token" : token
     }
-    return jsonify(response), 200
-else:
-    return jsonify({"error": "Invalid email or password."}), 401
+    
+        return jsonify({"token": token}), 200
+    
+   
+    else:
+        return jsonify({"error": "Invalid email or password."}), 401
 
 
 
