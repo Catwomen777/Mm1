@@ -1,8 +1,9 @@
-from app.app import ma
-from .models import Service_tickets
+from ...utils.extensions import ma
+from app.blueprints.servicetickets.models import Service_tickets
 
 
-class Service_ticketsSchemas(ma.SQLALchemyAutoSchema):
+
+class Service_ticketsSchema(ma.SQLALchemyAutoSchema):
     class Meta:
         model = Service_tickets
         load_instance = True

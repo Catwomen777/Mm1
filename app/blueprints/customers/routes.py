@@ -4,8 +4,7 @@ from marshmallow import ValidationError
 from app.models import Customer, db
 from app.blueprints.customers import customers_bp
 from app.customers.schemas import customer_schema, customers_schema, login_schema
-from app.extensions import limiter
-from app.extensions import cache
+from app.extensions import limiter, cache
 from app.utils.util import encode_token, token_required
 
 @customers_bp.route('/login', methods=['POST'])
@@ -39,7 +38,7 @@ def login():
    
 
 
-@customer_bp.route('/customers', methods=['POST'])
+@customers_bp.route('/customers', methods=['POST'])
 @limiter.limit("5 per day")
 def create_customer():
     data = request.get_json()
@@ -54,26 +53,26 @@ def create_customer():
     if existing_customer:
         return jsonify({"error": "Email already associated with an account."}), 400
 
-    new_customer = customers(**customer_data)
+    new_customer = Customer(**customer_data)
     db.session.add(new_customer)
     db.session.commit()
 
     return schema.jsonify(new_customer), 201
 
-@customer_bp.route('/customers/<int:customer_id>', methods=['GET'])
+@customers_bp.route('/customers/<int:customer_id>', methods=['GET'])
 @cache.cached(timeout=20)
 @token_required
 def get_customers():
         query = select(customer)
         customer = db.session.execute(query).scalars().all()
 
-    return customers_schema.jsonify(customers), 200
+        return customers_schema.jsonify(customers), 200
 
-@customer_bp.route('/customers/<int:customer_id>', methods=['GET'])
+@customers_bp.route('/customers/<int:customer_id>', methods=['GET'])
 @cache.cached(timeout=30)
 @token_required
 def get_customer(customer_id):
-    customer = db.session.get(Member, member_id)
+    customer = db.session.get(Customers, customer_id)
     
     try:
         customer_id = request.args.get['customer_id']
@@ -91,15 +90,14 @@ def get_customer(customer_id):
         return member_schema.jsonify(member), 200
     return jsonify({"error": "Member not found."}), 404
 
-@customer_bp.route('/customers/<int:customer_id>', methods=['PUT'])
+@customers_bp.route('/customers/<int:customer_id>', methods=['PUT'])
 @limiter.limit("3 per month")
+@token_required
 def update_customer(customer_id):
     customer = db.session.get(customers, customer_id)
     if not customer:
         return jsonify({"error": "Customer not found."}), 404
 
-    data = request.get_json()
-    schema = CustomerSchema()
     try:
         customer_data = customer_schema.load(request.json)
     except ValidationError as e:
@@ -111,10 +109,11 @@ def update_customer(customer_id):
     db.session.commit()
     return customer_schema.jsonify(customer), 200
 
-@customer_bp.route('/customers/<int:customer_id>', methods=['DELETE'])
-@limiter.limit("3 per month")
+@customers_bp.route('/customers/<int:customer_id>', methods=['DELETE'])
+@token_required
 def delete_customer(customer_id):
-    customer = db.session.get(customers, customer_id)
+    
+    customer = db.session.get(Customer, customer_id)
     if not customer:
         return jsonify({"error": "Customer not found."}), 404
 
@@ -123,20 +122,20 @@ def delete_customer(customer_id):
     return jsonify({"message": "Customer deleted successfully."}), 200
 
 
-@customer_bp.route('/search-customers', methods=['GET'])
+@customers_bp.route('/search-customers', methods=['GET'])
 def search_customers():
     name = request.args.get('name')
     email = request.args.get('email')
 
-    query = select(customers)
+    query = select(Customer)
     if name:
-        query = query.where(customers.name.ilike(f'%{name}%'))
+        query = query.where(Customer.name.ilike(f'%{name}%'))
     if email:
-        query = query.where(customers.email.ilike(f'%{email}%'))
+        query = query.where(Customer.email.ilike(f'%{email}%'))
 
-    results = db.session.execute(query).scalars().all()
-    return customers_schema.jsonify(results), 200
-
+    customers = db.session.execute(query).scalars().all()
+    return customers_schema.jsonify(customers), 200
+   
 
 with app.app_context():
     db.create_all()

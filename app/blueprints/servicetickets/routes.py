@@ -2,13 +2,10 @@ from .schemas import service_ticket_schema, customers_schema
 from flask import request, jsonify
 from sqlalchemy import select
 from marshmallow import ValidationError
-from app.models import Service_tickets, db
+from app.models import Service_tickets, db, Customers, Mechanics
 from app.blueprints.servicetickets import service_tickets_bp
-from Limiter import limiter
-from Cache import cache
-from .schemas import service_ticket_schema, tickets_schema
-from app.models import service_tickets, mechanics
 from limiters import limiter, cache
+from .schemas import service_ticket_schema, tickets_schema
 from utils.util import encode_token
 
 @service_tickets_bp.route('/login', methods=['POST'])
@@ -43,11 +40,7 @@ def login():
 
 
 
-
-
-
-
-@service_ticket_bp.route('/service_tickets', methods=['POST'])
+@service_tickets_bp.route('/service_tickets', methods=['POST'])
 @limiter.limit("20 per hour")
 def create_service_ticket():
     data = request.get_json()
@@ -66,7 +59,7 @@ def create_service_ticket():
 
 
 
-@service_ticket_bp.route('/service_tickets', methods=['GET'])
+@service_tickets_bp.route('/service_tickets', methods=['GET'])
 @cache.cached(timeout=60)
 def get_service_tickets():
     query = select(service_tickets)
@@ -75,14 +68,14 @@ def get_service_tickets():
     tickets = db.session.execute(query).scalars().all()
     return tickets_schema.jsonify(tickets)
 
-@service_ticket_bp.route('/service_tickets/<int:ticket_id>', methods=['GET'])
+@service_tickets_bp.route('/service_tickets/<int:ticket_id>', methods=['GET'])
 def get_service_ticket(ticket_id):      
     ticket = db.session.get(service_tickets, ticket_id)
     if ticket:
         return ticket_schema.jsonify(ticket), 200
     return jsonify({"error": "Service ticket not found."}), 404
 
-@service_ticket_bp.route('/ticket_id/assign-mechanic/<mechanic-id>', methods=['PUT'])
+@service_tickets_bp.route('/ticket_id/assign-mechanic/<mechanic-id>', methods=['PUT'])
 @cache.cached(timeout=60)
 def assign_mechanic(ticket_id, mechanic_id):
     ticket = db.session.get(service_tickets, ticket_id)
@@ -97,7 +90,7 @@ def assign_mechanic(ticket_id, mechanic_id):
     db.session.commit()
     return ticket_schema.jsonify(ticket), 200
 
-@service_ticket_bp.route('/ticket_id/remove-mechanic/<mechanic-id>', methods=['PUT'])
+@service_tickets_bp.route('/ticket_id/remove-mechanic/<mechanic-id>', methods=['PUT'])
 @cache.cached(timeout=60)
 def remove_mechanic(ticket_id, mechanic_id):
     ticket = db.session.get(service_tickets, ticket_id)
@@ -115,7 +108,7 @@ def remove_mechanic(ticket_id, mechanic_id):
     db.session.commit()
     return ticket_schema.jsonify(ticket), 200
 
-@service_ticket_bp.route('/service_tickets/<int:ticket_id>', methods=['PUT'])
+@service_tickets_bp.route('/service_tickets/<int:ticket_id>', methods=['PUT'])
 @limiter.limit("30 per hour")
 def update_service_ticket(ticket_id):   
     ticket = db.session.get(service_tickets, ticket_id)
@@ -135,7 +128,7 @@ def update_service_ticket(ticket_id):
     db.session.commit()
     return ticket_schema.jsonify(ticket), 200
 
-@sevice_ticket_bp.route('/service_tickets/<int:ticket_id>', methods=['DELETE'])
+@sevice_tickets_bp.route('/service_tickets/<int:ticket_id>', methods=['DELETE'])
 @limiter.limit("30 per day")
 def delete_service_ticket(ticket_id):
     ticket = db.session.get(service_tickets, ticket_id)

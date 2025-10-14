@@ -1,6 +1,6 @@
-from .extensions import ma
-from .models import Customer
-
+from marshmallow_sqlalchemy import SQLAlchemyAutoSchema
+from ..utils.extensions import ma 
+from .models import Product_inventory  
 
 class ProductsInventorySchema(ma.SQLALchemyAutoSchema):
     class Meta:

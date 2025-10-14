@@ -1,5 +1,7 @@
+from marshmallow_sqlalchemy import SQLAlchemyAutoSchema
 from .extensions import ma
 from .models import Mechanic
+
 
 
 class MechanicSchemas(ma.SQLALchemyAutoSchema):

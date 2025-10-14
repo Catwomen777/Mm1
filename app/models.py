@@ -4,7 +4,13 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy import Integer, String, Float, ForeignKey, Date, Table
 from datetime import date
 from typing import List
-from app import db
+
+
+app = Flask(__name__)
+app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:Cats7@localhost/Mecshop'
+db = SQLAlchemy(app)
+
+
 
 class Base(DeclarativeBase):
     pass
@@ -19,7 +25,7 @@ Service_tickets = db.Table(
     db.Column('mechanic_id', db.ForeignKey('mechanics.mechanic_id'))
     )
 
-class customers(Base):
+class Customers(Base):
     __tablename__ = 'customers'
     customer_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -27,9 +33,10 @@ class customers(Base):
     phone: Mapped[str] = mapped_column(String(15), nullable=True)
     email: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     password: Mapped[str] = mapped_column(String(100), nullable=False)
-    orders: Mapped[List["orders"]] = db.relationship(back_populates="customer")  # Commented out, as "orders" is undefined
+    
+    service_tickets: Mapped[List[ServiceTickets]] = db.relationship("ServiceTickets",back_populates="customer")  # Commented out, as "orders" is undefined
 
-class service_tickets(Base):
+class ServiceTickets(Base):
     __tablename__ = 'service_tickets'
     ticket_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey('customers.customer_id'), nullable=False)
@@ -40,10 +47,13 @@ class service_tickets(Base):
     updated_at: Mapped[Date] = mapped_column(Date, nullable=True)
     mechanic_id: Mapped[int] = mapped_column(ForeignKey('mechanics.mechanic_id'), nullable=True)
     total_cost: Mapped[float] = mapped_column(Float, nullable=True)
+   
     customer: Mapped["customers"] = db.relationship(back_populates="service_tickets")  # Commented out, as back_populates not defined
     products: Mapped["products"] = db.relationship(back_populates="service_tickets")   # Commented out, as "products" is undefined
+    mechanic: Mapped["mechanics"] = db.relationship(back_populates="service_tickets")
 
-class mechanics(Base):
+
+class Mechanics(Base):
     __tablename__ = 'mechanics'
     mechanic_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     first_name: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -51,12 +61,19 @@ class mechanics(Base):
     email: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     phone: Mapped[str] = mapped_column(String(15), nullable=True)
     specialization: Mapped[str] = mapped_column(String(100), nullable=True)
-    service_tickets: Mapped[List["service_tickets"]] = db.relationship(back_populates="mechanic")   
+    
+    service_tickets: Mapped[List["ServiceTickets"]] = db.relationship("ServiceTickets",back_populates="mechanic")   
 
-class inventory(Base):
+class Inventory(Base):
     __tablename__ = 'inventory'
     inventory_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     price: Mapped[float] = mapped_column(Float, nullable=False)
     quantity_in_stock: Mapped[int] = mapped_column(Integer, nullable=False)
-    service_tickets: Mapped[List["service_tickets"]] = db.relationship(back_populates="inventory") 
+    
+    service_tickets: Mapped[List["ServiceTickets"]] = db.relationship("ServiceTickets",back_populates="inventory") 
+    
+    with app.app_context():
+        db.create_all()
+    
+    

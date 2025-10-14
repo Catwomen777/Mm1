@@ -3,8 +3,7 @@ from sqlalchemy import select
 from marshmallow import ValidationError
 from app.models import Mechanics, db
 from app.blueprints.mechanics import mechanic_bp
-from app.extensions import limiter
-from app.extensions import cache
+from app.extensions import limiter, cache
 from .schemas import mechanic_schema, mechanics_schema
 
 
@@ -12,7 +11,7 @@ from .schemas import mechanic_schema, mechanics_schema
 @limiter.limit("5 per day")
 def create_mechanic():  
     data = request.get_json()
-    schema = MechanicSchema()
+    
     try:
         mechanic_data = mechanic_schema.load(request.json)
     except ValidationError as e:
@@ -34,13 +33,12 @@ def create_mechanic():
 def get_mechanics():
     query = select(mechanics)
     mechanics_list = db.session.execute(query).scalars().all()
-    return mechanics_schema.jsonify(mechanics_list)
-    mechanics_list = db.session.execute(query).scalars().all()
-    return mechanics_schema.jsonify(mechanics_list)
-
+    return mechanics_schema.jsonify(mechanics_list), 200
+    
 @mechanic_bp.route('/mechanics/<int:mechanic_id>', methods=['GET'])
+@cache.cached(timeout=60)
 def get_mechanic(mechanic_id):
-    cache.cached(timeout=60)
+
     mechanic = db.session.get(mechanics, mechanic_id)
     if mechanic:
         return mechanic_schema.jsonify(mechanic), 200
@@ -53,7 +51,6 @@ def update_mechanic(mechanic_id):
         return jsonify({"error": "Mechanic not found."}), 404
 
     data = request.get_json()
-    schema = MechanicSchema()
     try:
         mechanic_data = mechanic_schema.load(request.json)
     except ValidationError as e:
@@ -79,4 +76,5 @@ def delete_mechanic(mechanic_id):
 with app.app_context():
     db.create_all()
     
-app.run()
+if __name__ == '__main__':
+    app.run()  
