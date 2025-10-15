@@ -9,7 +9,7 @@ from .schemas import inventory_schema, items_schema
 
 
 
-@app_inventory_bp.route('/inventory', methods=['POST'])
+@inventory_bp.route('/<init:inventory', methods=['POST'])
 def create_inventory_item():
     data = request.get_json()
     
@@ -24,21 +24,21 @@ def create_inventory_item():
 
     return schema.jsonify(new_item), 201
 
-@inventory_bp.route('/inventory', methods=['GET'])
+@inventory_bp.route('/<init:inventory', methods=['GET'])
 def get_inventory_items():
     query = select(inventory)
     items = db.session.execute(query).scalars().all()
     return items_schema.jsonify(items)
     
 
-@inventory_bp.route('/inventory/<int:item_id>', methods=['GET'])
+@inventory_bp.route('/<int:item_id>', methods=['GET'])
 def get_inventory_item(item_id):
     item = db.session.get(inventory, item_id)
     if item:
         return inventory_schema.jsonify(item), 200
     return jsonify({"error": "Inventory item not found."}), 404
 
-@app_inventory_bp.route('/inventory/<int:item_id>', methods=['PUT'])
+@inventory_bp.route('/<int:item_id>', methods=['PUT'])
 def update_inventory_item(item_id):
     item = db.session.get(inventory, item_id)
     if not item:
@@ -56,7 +56,7 @@ def update_inventory_item(item_id):
     db.session.commit()
     return inventory_schema.jsonify(item), 200
 
-@app_inventory_bp.route('/inventory/<int:item_id>', methods=['DELETE'])
+@inventory_bp.route('/<int:item_id>', methods=['DELETE'])
 def delete_inventory_item(item_id):
     item = db.session.get(inventory, item_id)
     if not item:

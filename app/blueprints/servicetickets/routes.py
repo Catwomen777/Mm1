@@ -1,11 +1,10 @@
-from .schemas import service_ticket_schema, customers_schema
 from flask import request, jsonify
 from sqlalchemy import select
+from app.extensions import db, limiter, cache
+from app.models import ServiceTicket
+from . import service_tickets_bp
+from .schemas import ticket_schema, tickets_schema
 from marshmallow import ValidationError
-from app.models import Service_tickets, db, Customers, Mechanics
-from app.blueprints.servicetickets import service_tickets_bp
-from limiters import limiter, cache
-from .schemas import service_ticket_schema, tickets_schema
 from utils.util import encode_token
 
 @service_tickets_bp.route('/login', methods=['POST'])
@@ -41,21 +40,17 @@ def login():
 
 
 @service_tickets_bp.route('/service_tickets', methods=['POST'])
-@limiter.limit("20 per hour")
-def create_service_ticket():
-    data = request.get_json()
-    schema = serviceTicketSchema()
+@limiter.limit("10 per minute")
+def create_ticket():
+    data = request.get_json() or {}
     try:
-        ticket_data = service_ticket_schema.load(request.json)
-    except ValidationError as e:
-        return jsonify(e.messages), 400
+        ticket = ticket_schema.load(data)
+    except ValidationError as err:
+        return jsonify(err.messages), 400
 
-    new_ticket = service_tickets(**ticket_data)
-    db.session.add(new_ticket)
+    db.session.add(ticket)
     db.session.commit()
-
-    return schema.jsonify(new_ticket), 201
-
+    return ticket_schema.jsonify(ticket), 201
 
 
 
@@ -68,12 +63,18 @@ def get_service_tickets():
     tickets = db.session.execute(query).scalars().all()
     return tickets_schema.jsonify(tickets)
 
-@service_tickets_bp.route('/service_tickets/<int:ticket_id>', methods=['GET'])
-def get_service_ticket(ticket_id):      
-    ticket = db.session.get(service_tickets, ticket_id)
-    if ticket:
-        return ticket_schema.jsonify(ticket), 200
-    return jsonify({"error": "Service ticket not found."}), 404
+@service_tickets_bp.route("/", methods=["GET"])
+@cache.cached(timeout=30, query_string=True)
+def list_tickets():
+    tickets = db.session.execute(select(ServiceTicket)).scalars().all()
+    return tickets_schema.jsonify(tickets), 200
+
+@service_tickets_bp.route("/<int:ticket_id>", methods=["GET"])
+def get_ticket(ticket_id):
+    ticket = db.session.get(ServiceTicket, ticket_id)
+    if not ticket:
+        return jsonify({"error": "Not found"}), 404
+    return ticket_schema.jsonify(ticket), 200
 
 @service_tickets_bp.route('/ticket_id/assign-mechanic/<mechanic-id>', methods=['PUT'])
 @cache.cached(timeout=60)
@@ -108,33 +109,27 @@ def remove_mechanic(ticket_id, mechanic_id):
     db.session.commit()
     return ticket_schema.jsonify(ticket), 200
 
-@service_tickets_bp.route('/service_tickets/<int:ticket_id>', methods=['PUT'])
-@limiter.limit("30 per hour")
-def update_service_ticket(ticket_id):   
-    ticket = db.session.get(service_tickets, ticket_id)
+@service_tickets_bp.route("/<int:ticket_id>", methods=["PUT", "PATCH"])
+def update_ticket(ticket_id):
+    ticket = db.session.get(ServiceTicket, ticket_id)
     if not ticket:
-        return jsonify({"error": "Service ticket not found."}), 404
+        return jsonify({"error": "Not found"}), 404
 
-    data = request.get_json()
-    schema = serviceTicketSchema()
+    data = request.get_json() or {}
     try:
-        ticket_data = service_ticket_schema.load(request.json)
-    except ValidationError as e:
-        return jsonify(e.messages), 400
-
-    for key, value in ticket_data.items():
-        setattr(ticket, key, value)
+        ticket = ticket_schema.load(data, instance=ticket, partial=True)
+    except ValidationError as err:
+        return jsonify(err.messages), 400
 
     db.session.commit()
     return ticket_schema.jsonify(ticket), 200
 
-@sevice_tickets_bp.route('/service_tickets/<int:ticket_id>', methods=['DELETE'])
+@service_tickets_bp.route("/<int:ticket_id>", methods=["DELETE"])
 @limiter.limit("30 per day")
-def delete_service_ticket(ticket_id):
-    ticket = db.session.get(service_tickets, ticket_id)
+def delete_ticket(ticket_id):
+    ticket = db.session.get(ServiceTicket, ticket_id)
     if not ticket:
-        return jsonify({"error": "Service ticket not found."}), 404
-
+        return jsonify({"error": "Not found"}), 404
     db.session.delete(ticket)
     db.session.commit()
-    return jsonify({"message": "Service ticket deleted successfully."}), 200
+    return jsonify({"message": "deleted"}), 200

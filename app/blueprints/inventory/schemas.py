@@ -1,13 +1,11 @@
-from marshmallow_sqlalchemy import SQLAlchemyAutoSchema
-from ..utils.extensions import ma 
-from .models import Product_inventory  
+from app.extensions import ma
+from app.models import InventoryItem
 
-class ProductsInventorySchema(ma.SQLALchemyAutoSchema):
+class InventorySchema(ma.SQLAlchemyAutoSchema):
     class Meta:
-        model = Product_inventory
+        model = InventoryItem
         load_instance = True
-        
-product_inventory = Product_inventory()
-product_inventory= Product_inventory(many=True)
 
+inventory_schema = InventorySchema()
+inventory_schema = InventoryItem(many=True)
 

@@ -1,12 +1,11 @@
-from ...utils.extensions import ma
-from app.blueprints.servicetickets.models import Service_tickets
+from app.extensions import ma
+from app.models import ServiceTicket
 
-
-
-class Service_ticketsSchema(ma.SQLALchemyAutoSchema):
+class ServiceTicketSchema(ma.SQLAlchemyAutoSchema):
     class Meta:
-        model = Service_tickets
+        model = ServiceTicket
         load_instance = True
-        
-service_ticket_schema = Service_ticketSchema()
-service_ticket_schema = Service_ticketSchema(many=True)
+        include_fk = True  # Include foreign keys
+
+ticket_schema = ServiceTicketSchema()
+tickets_schema = ServiceTicketSchema(many=True)

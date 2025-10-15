@@ -7,74 +7,59 @@ from app.extensions import limiter, cache
 from .schemas import mechanic_schema, mechanics_schema
 
 
-@mechanic_bp.route('/mechanics', methods=['POST'])
-@limiter.limit("5 per day")
-def create_mechanic():  
-    data = request.get_json()
-    
+@mechanics_bp.route("/", methods=["POST"])
+@limiter.limit("5 per minute")
+def create_mechanic():
+    """Create a new mechanic"""
+    data = request.get_json() or {}
     try:
-        mechanic_data = mechanic_schema.load(request.json)
-    except ValidationError as e:
-        return jsonify(e.messages), 400
+        mechanic = mechanic_schema.load(data)
+    except ValidationError as err:
+        return jsonify(err.messages), 400
 
-    query = select(mechanics).where(mechanics.email == mechanic_data['email']) 
-    existing_mechanic = db.session.execute(query).scalars().all()
-    if existing_mechanic:
-        return jsonify({"error": "Email already associated with an account."}), 400
-
-    new_mechanic = mechanics(**mechanic_data)
-    db.session.add(new_mechanic)
+    db.session.add(mechanic)
     db.session.commit()
-
+    return mechanic_schema.jsonify(mechanic), 201
     return schema.jsonify(new_mechanic), 201
 
-@mechanic_bp.route('/mechanics', methods=['GET'])
-@limiter.limit("20 per day")
-def get_mechanics():
-    query = select(mechanics)
-    mechanics_list = db.session.execute(query).scalars().all()
-    return mechanics_schema.jsonify(mechanics_list), 200
-    
-@mechanic_bp.route('/mechanics/<int:mechanic_id>', methods=['GET'])
-@cache.cached(timeout=60)
+@mechanics_bp.route("/", methods=["GET"])
+def list_mechanics():
+    """List all mechanics"""
+    items = db.session.execute(select(Mechanic)).scalars().all()
+    return mechanics_schema.jsonify(items), 200
+
+@mechanics_bp.route("/<int:mechanic_id>", methods=["GET"])
 def get_mechanic(mechanic_id):
-
-    mechanic = db.session.get(mechanics, mechanic_id)
-    if mechanic:
-        return mechanic_schema.jsonify(mechanic), 200
-    return jsonify({"error": "Mechanic not found."}), 404
-
-@mechanic_bp.route('/mechanics/<int:mechanic_id>', methods=['PUT'])
-def update_mechanic(mechanic_id):
-    mechanic = db.session.get(mechanics, mechanic_id)
+    """Retrieve one mechanic by id"""
+    mechanic = db.session.get(Mechanic, mechanic_id)
     if not mechanic:
-        return jsonify({"error": "Mechanic not found."}), 404
+        return jsonify({"error": "Mechanic not found"}), 404
+    return mechanic_schema.jsonify(mechanic), 200
 
-    data = request.get_json()
+@mechanics_bp.route("/<int:mechanic_id>", methods=["PUT", "PATCH"])
+def update_mechanic(mechanic_id):
+    """Update a mechanic (partial updates allowed)"""
+    mechanic = db.session.get(Mechanic, mechanic_id)
+    if not mechanic:
+        return jsonify({"error": "Mechanic not found"}), 404
+
+    data = request.get_json() or {}
     try:
-        mechanic_data = mechanic_schema.load(request.json)
-    except ValidationError as e:
-        return jsonify(e.messages), 400
-
-    for key, value in mechanic_data.items():
-        setattr(mechanic, key, value)
+        mechanic = mechanic_schema.load(data, instance=mechanic, partial=True)
+    except ValidationError as err:
+        return jsonify(err.messages), 400
 
     db.session.commit()
     return mechanic_schema.jsonify(mechanic), 200
 
-@mechanic_bp.route('/mechanics/<int:mechanic_id>', methods=['DELETE'])
+@mechanics_bp.route("/<int:mechanic_id>", methods=["DELETE"])
 @limiter.limit("20 per day")
 def delete_mechanic(mechanic_id):
-    mechanic = db.session.get(mechanics, mechanic_id)
+    """Delete a mechanic"""
+    mechanic = db.session.get(Mechanic, mechanic_id)
     if not mechanic:
-        return jsonify({"error": "Mechanic not found."}), 404
+        return jsonify({"error": "Mechanic not found"}), 404
 
     db.session.delete(mechanic)
     db.session.commit()
-    return jsonify({"message": "Mechanic deleted successfully."}), 200
-
-with app.app_context():
-    db.create_all()
-    
-if __name__ == '__main__':
-    app.run()  
+    return jsonify({"message": "deleted"}), 200

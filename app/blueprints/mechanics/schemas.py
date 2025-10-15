@@ -1,13 +1,10 @@
-from marshmallow_sqlalchemy import SQLAlchemyAutoSchema
-from .extensions import ma
-from .models import Mechanic
+from app.extensions import ma
+from app.models import Mechanic
 
-
-
-class MechanicSchemas(ma.SQLALchemyAutoSchema):
+class MechanicSchema(ma.SQLAlchemyAutoSchema):
     class Meta:
         model = Mechanic
         load_instance = True
-        
+
 mechanic_schema = MechanicSchema()
-mechanic_schema = MechanicSchema(many=True)
+mechanics_schema = MechanicSchema(many=True)
